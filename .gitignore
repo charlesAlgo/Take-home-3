@@ -21,3 +21,6 @@ desktop.ini
 ~$*
 .vscode/
 .idea/
+
+# Reference PDFs (kept locally, not published)
+*.pdf
