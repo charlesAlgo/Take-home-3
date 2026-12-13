@@ -1,0 +1,23 @@
+# Submission archive (duplicate of the project folder)
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime output (folders kept via .gitkeep)
+CharlesShalua_COMP248_assignment3/data/logs/*
+!CharlesShalua_COMP248_assignment3/data/logs/.gitkeep
+CharlesShalua_COMP248_assignment3/data/outbox/*
+!CharlesShalua_COMP248_assignment3/data/outbox/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+.vscode/
+.idea/

@@ -1,0 +1,90 @@
+%%{init: {"theme": "default", "themeVariables": {"fontFamily": "Segoe UI, Arial", "fontSize": "14px"}}}%%
+erDiagram
+    ENVIRONMENT_CONFIG ||--o{ RUN_LOG : "configures"
+    EMAIL_RECORD }o--o{ RED_FLAG : "is evidence for"
+    RUN_LOG ||--o{ TOOL_CALL_LOG : "records every call"
+    RUN_LOG ||--o{ RED_FLAG : "proposes"
+    RUN_LOG ||--o{ KB_CHANGE_LOG : "writes"
+    RED_FLAG ||--o{ KB_CHANGE_LOG : "changed in"
+    RUN_LOG ||--o| NOTIFICATION : "drafts (only if new flags)"
+    RED_FLAG ||--o{ REVIEW_FEEDBACK : "reviewed by Mr. John"
+
+    EMAIL_RECORD {
+        string email_id PK "E20080805-001 (file date + row)"
+        string sender "display name + address"
+        string receiver "PII - never sent to the LLM"
+        string date
+        string subject
+        string body
+        int label "1 = phishing, 0 = legitimate"
+    }
+    RED_FLAG {
+        string flag_id PK "RF-0001"
+        string Location "sender | subject | body"
+        string Red_Flag "short general phrase"
+        string Date_identified "Mr. John's original format"
+        string status "approved | proposed | rejected"
+        string added_by "Mr. John | Genius"
+        string source_email_ids "evidence (provenance)"
+        string example "short quote"
+        string rationale "why it is a red flag"
+        string run_id FK
+    }
+    RUN_LOG {
+        string run_id PK "RUN-20261212-0700"
+        datetime started_at
+        datetime finished_at
+        date email_file_date
+        string status "SUCCESS_NEW_FLAGS | FAILED_INPUT ..."
+        int total_emails
+        int phishing_emails
+        int candidates
+        int added
+        int skipped
+        bool alert_drafted
+    }
+    TOOL_CALL_LOG {
+        datetime ts
+        string run_id FK
+        string type "tool_call | trace"
+        string tool
+        string action
+        bool ok
+        string params "summarised inputs"
+        string result "summarised output"
+        float duration_ms
+    }
+    KB_CHANGE_LOG {
+        datetime timestamp
+        string run_id FK
+        string action "ADD | ROLLBACK"
+        string flag_id FK
+        string red_flag
+        string backup_file "snapshot taken before the write"
+    }
+    NOTIFICATION {
+        string file PK "outbox/alert_DATE_RUN.eml"
+        string run_id FK
+        string to "Customer Service"
+        string cc "Mr. John"
+        string subject
+        string status "PENDING_APPROVAL | SENT | REJECTED"
+        string approved_by "future: T6"
+        datetime sent_at "future: T6"
+    }
+    REVIEW_FEEDBACK {
+        string flag_id FK
+        string verdict "approved | edited | rejected"
+        string reviewer "Mr. John"
+        string comment
+        datetime reviewed_at "future: feeds the reflection metric"
+    }
+    ENVIRONMENT_CONFIG {
+        string input_dir "daily CSV drop folder"
+        string kb_path
+        string recipients "allowlist"
+        float duplicate_threshold "0.75"
+        int max_new_flags_per_run "15"
+        string schedule "07:00 daily"
+        bool kill_switch
+    }

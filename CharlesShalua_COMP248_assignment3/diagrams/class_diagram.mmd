@@ -1,0 +1,108 @@
+%%{init: {"theme": "default", "themeVariables": {"fontFamily": "Segoe UI, Arial", "fontSize": "14px"}}}%%
+classDiagram
+    direction TB
+
+    class GeniusAgent {
+        <<Facade>>
+        -logger : AuditLogger
+        -tools : dict~str, BaseTool~
+        +run_daily(file_date, dry_run) dict
+        -_finish(record, status) dict
+    }
+
+    class BaseTool {
+        <<abstract - Template Method>>
+        +name : str
+        +description : str
+        +actions : tuple
+        +run(action, **params) ToolResult
+        -_finish(result, params) ToolResult
+    }
+
+    class ToolResult {
+        <<dataclass>>
+        +tool : str
+        +action : str
+        +ok : bool
+        +data : Any
+        +message : str
+        +duration_ms : float
+    }
+
+    class PhishingFilterTool {
+        <<T1>>
+        +resolve_file(date) Path
+        +load_phishing_emails(file_date) dict
+    }
+    class RedFlagRetrievalTool {
+        <<T2 - prototype tool 1>>
+        +load() DataFrame
+        +get_all() DataFrame
+        +get_by_location(location) DataFrame
+        +search(keyword) DataFrame
+        +exists(location, red_flag, threshold) dict
+        +as_prompt_context() str
+        +summary() dict
+    }
+    class RedFlagAnalyzerTool {
+        <<T3>>
+        -llm : LLMClient
+        +build_prompt(emails, known_flags, date) str
+        +analyze(emails, known_flags, date) dict
+    }
+    class RedFlagUpdateTool {
+        <<T4 - prototype tool 2>>
+        -retrieval : RedFlagRetrievalTool
+        +add_red_flags(candidates, run_id, commit) dict
+        +rollback(backup_file) dict
+        +list_backups() list
+        -_validate(location, text) str
+        -_backup() Path
+        -_atomic_write(kb)
+        -_log_changes(action, rows)
+    }
+    class EmailComposerTool {
+        <<T5>>
+        +compose_alert(new_flags, date, run_id, stats) dict
+    }
+    class EmailSenderTool {
+        <<T6 - future>>
+        +send(eml_file, approved_by) dict
+    }
+
+    class LLMClient {
+        <<interface - Strategy>>
+        +complete(system_prompt, user_prompt) str
+    }
+    class RuleBasedAnalyzer {
+        <<offline stand-in>>
+        +complete(system_prompt, user_prompt) str
+    }
+    class GroqLLMClient {
+        <<production>>
+        +complete(system_prompt, user_prompt) str
+    }
+
+    class AuditLogger {
+        <<T7>>
+        +run_id : str
+        +start_run() str
+        +log_tool_call(result, params)
+        +trace(step, message)
+        +log_run(record)
+    }
+
+    GeniusAgent "1" *-- "5..*" BaseTool : tool registry
+    GeniusAgent "1" o-- "1" AuditLogger
+    BaseTool <|-- PhishingFilterTool
+    BaseTool <|-- RedFlagRetrievalTool
+    BaseTool <|-- RedFlagAnalyzerTool
+    BaseTool <|-- RedFlagUpdateTool
+    BaseTool <|-- EmailComposerTool
+    BaseTool <|-- EmailSenderTool
+    BaseTool ..> ToolResult : returns
+    BaseTool --> AuditLogger : logs every call
+    RedFlagUpdateTool --> RedFlagRetrievalTool : uses exists() and load()
+    RedFlagAnalyzerTool o-- LLMClient
+    LLMClient <|.. RuleBasedAnalyzer
+    LLMClient <|.. GroqLLMClient

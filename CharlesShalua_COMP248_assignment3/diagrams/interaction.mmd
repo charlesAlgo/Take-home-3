@@ -1,0 +1,68 @@
+%%{init: {"theme": "default", "themeVariables": {"fontFamily": "Segoe UI, Arial", "fontSize": "14px"}, "sequence": {"mirrorActors": false, "messageFontSize": 13, "noteFontSize": 12}}}%%
+sequenceDiagram
+    autonumber
+    participant SCH as Scheduler<br/>(07:00)
+    participant G as GeniusAgent
+    participant T1 as T1 PhishingFilter
+    participant T2 as T2 RedFlagRetrieval
+    participant KB as Red Flag KB<br/>(red_flags.csv)
+    participant T3 as T3 RedFlagAnalyzer
+    participant LLM as LLM
+    participant T4 as T4 RedFlagUpdate
+    participant T5 as T5 EmailComposer
+    actor J as Mr. John
+    participant T6 as T6 EmailSender
+    actor CS as Customer Service
+
+    SCH->>G: run_daily(file_date = yesterday)
+    G->>G: kill switch? start run_id, write the plan
+    Note over G,T6: every call below is also written by T7 AuditLogger (tool_calls.jsonl)
+
+    rect rgb(253, 236, 214)
+    Note right of G: a. Sensing
+    G->>T1: run("load_phishing_emails", date)
+    T1->>T1: read emails_DATE.csv, check 6 columns, keep label = 1
+    T1-->>G: 15 phishing emails (+ email_id)
+    end
+
+    rect rgb(225, 233, 243)
+    Note right of G: b1. Acquire KB state
+    G->>T2: run("as_prompt_context")
+    T2->>KB: read_csv, clean, parse dates
+    KB-->>T2: 6 known red flags
+    T2-->>G: known flags as text
+    end
+
+    rect rgb(226, 240, 225)
+    Note right of G: b2. Planning and reasoning
+    G->>T3: run("analyze", emails, known flags)
+    T3->>T3: build prompt (receiver removed, emails inside <emails> tags)
+    T3->>LLM: system prompt + user prompt
+    LLM-->>T3: JSON {reasoning_summary, new_red_flags}
+    T3->>T3: check JSON and evidence ids, count injection attempts
+    T3-->>G: 12 candidate red flags
+    end
+
+    rect rgb(245, 225, 225)
+    Note right of G: b3. Plan execution - update the KB
+    G->>T4: run("add_red_flags", candidates, run_id)
+    loop each candidate
+        T4->>T4: validate location and text, check daily cap
+        T4->>T2: exists(location, text)
+        T2-->>T4: exact / near / none + score
+    end
+    T4->>KB: backup, atomic write (new rows = proposed)
+    T4-->>G: 11 added, 1 skipped (near duplicate)
+    end
+
+    alt new red flags were added
+        G->>T5: run("compose_alert", added flags)
+        T5-->>G: alert .eml in outbox (PENDING_APPROVAL)
+        G->>J: draft alert + proposed flags for review
+        J-->>G: approve / edit / reject
+        G->>T6: send(alert) after approval
+        T6->>CS: alert email (Cc: Mr. John)
+    else nothing new
+        G->>G: no email - log only
+    end
+    G->>G: log_run(status, counts) to run_log.csv

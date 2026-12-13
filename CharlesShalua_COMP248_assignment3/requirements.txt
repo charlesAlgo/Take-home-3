@@ -1,0 +1,5 @@
+# Genius prototype - only pandas is needed (the rest is the Python standard library)
+pandas>=1.3
+
+# Optional, production LLM only (not needed for the offline demo):
+# langchain-groq
